@@ -247,11 +247,14 @@ footer{text-align:center;font-size:10.5px;color:var(--muted);margin-top:26px;let
 </div>
 
 <script>
-var CONFIG = { agendaUrl: "" };  // ← enlace para agendar con Lu (WhatsApp, Calendly…). Vacío = sin botón.
+var CONFIG = { apiUrl: "https://script.google.com/macros/s/AKfycbyAFzwwV-n0Yn-CEW8xk0EeQJ9DGxOiz-5vZihdZE64Ts3X2Dk0YyDtZJQztTixnuVm/exec", agendaUrl: "" };  // apiUrl: URL /exec de tu Apps Script. Vacío = vista previa.
+  // ← enlace para agendar con Lu (WhatsApp, Calendly…). Vacío = sin botón.
 
 var S={perfil:{},val:{cual:[],hab:[]},esp:{otros:[]},des:{},tal:{}};
 var LINK="https://linktr.ee/lumonsalvetherapy?utm_source=mi_talento_en_el_sistema&utm_medium=web";
-var LIVE=(typeof google!=="undefined"&&google.script&&google.script.run);
+var LIVE=/^https:\/\/script\.google\.com\/.+\/exec$/.test(CONFIG.apiUrl);
+/* Llama al Apps Script (sin Content-Type para evitar la consulta previa CORS). */
+function api(action,data){return fetch(CONFIG.apiUrl,{method:"POST",body:JSON.stringify({action:action,data:data})}).then(function(r){return r.json();}).then(function(j){if(!j||j.error)throw new Error((j&&j.error)||"Error");return j;});}
 var SCALE=["Nunca","Pocas veces","A veces","Casi siempre","Siempre"];
 var REQUIRED={2:["val.cual:3","val.hab:3","val.historia:txt"],3:["esp.otros","esp.s1","esp.s2"],4:["des.hab","des.habito","des.g1"],5:["tal.frase:txt","tal.aprender:txt","tal.aportar:txt"]};
 function get(p){return p.split(".").reduce(function(o,k){return o==null?undefined:o[k];},S);}
@@ -390,9 +393,8 @@ $("#btnStart").onclick=function(){
   var after=function(res){reset();
     if(res&&res.limite){show(7);return;}
     var u=(res&&res.usadas)||1;$("#usesTxt").textContent="Consulta "+u+" de 3 · ejercicio gratuito";show(1);};
-  if(LIVE){google.script.run.withSuccessHandler(after)
-      .withFailureHandler(function(err){reset();e.textContent=(err&&err.message&&err.message.indexOf("válid")>-1)?"Revisa tus datos: "+err.message:"No pudimos registrarte. Intenta de nuevo.";})
-      .registrar(S.perfil);}
+  if(LIVE){api("registrar",S.perfil).then(after)
+      .catch(function(err){reset();e.textContent=(err&&err.message&&err.message.indexOf("válid")>-1)?"Revisa tus datos: "+err.message:"No pudimos registrarte. Intenta de nuevo.";});}
   else setTimeout(function(){after({ok:true,usadas:1});},400);
 };
 
@@ -518,10 +520,10 @@ $("#btnFinish").onclick=function(){
   show(6);var R=compute();
   setTimeout(function(){
     $("#loading").style.display="none";$("#results").style.display="block";renderResults(R);
-    if(LIVE){google.script.run
-      .withSuccessHandler(function(){$("#sendState").innerHTML='<div class="ok">✓ Listo. Enviamos tu resumen en PDF a <b>'+esc(S.perfil.correo)+'</b>. Revisa también tu carpeta de spam.</div>';})
-      .withFailureHandler(function(){$("#sendState").innerHTML='<div class="disc" style="text-align:center">No pudimos enviar el correo en este momento. Tu resumen está en esta página: puedes tomar una captura de pantalla.</div>';})
-      .enviarResultados({correo:S.perfil.correo,nombre:S.perfil.nombre,html:reportHtml(R),emailHtml:emailHtml(R)});}
+    if(LIVE){api("enviarResultados",{correo:S.perfil.correo,nombre:S.perfil.nombre,html:reportHtml(R),emailHtml:emailHtml(R)})
+      .then(function(){$("#sendState").innerHTML='<div class="ok">✓ Listo. Enviamos tu resumen en PDF a <b>'+esc(S.perfil.correo)+'</b>. Revisa también tu carpeta de spam.</div>';})
+      .catch(function(){$("#sendState").innerHTML='<div class="disc" style="text-align:center">No pudimos enviar el correo en este momento. Tu resumen está en esta página: puedes tomar una captura de pantalla.</div>';})
+      ;}
   },1400);
 };
 </script>
